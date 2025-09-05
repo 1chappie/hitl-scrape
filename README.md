@@ -1,4 +1,5 @@
-Thesis Tanaescu Stefan
+Thesis 
+
 A small Electron app for interactive, human-in-the-loop extraction from any web page.
 
 Requirements:
