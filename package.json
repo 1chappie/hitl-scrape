@@ -1,0 +1,20 @@
+{
+  "name": "magic-scraper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Electron app for code-free, web scraping with scope limiting, leaf schema, and heuristic similarity matching.",
+  "author": "Stefan Tanasescu",
+  "main": "src/main.js",
+  "scripts": {
+    "build-mac:webview": "bash -c 'for f in src/webview/preload.mod.js src/webview/overlays.mod.js src/webview/extraction.mod.js src/webview/engine.mod.js src/webview/ipc.mod.js ; do cat \"$f\"; echo; done' > src/webview/webview.bundle.js",
+    "build-win:webview": "cmd /d /s /c \"(type src\\webview\\preload.mod.js & echo. & type src\\webview\\overlays.mod.js & echo. & type src\\webview\\extraction.mod.js & echo. & type src\\webview\\engine.mod.js & echo. & type src\\webview\\ipc.mod.js & echo.) > src\\webview\\webview.bundle.js\"",
+    "dev:mac": "npm run build-mac:webview && electron .",
+    "dev:win": "npm run build-win:webview && npx electron .",
+    "dist:mac": "npm run build-mac:webview && electron-builder --mac --arm64",
+    "dist:win": "npm run build-win:webview && npx electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^25.0.5"
+  }
+}

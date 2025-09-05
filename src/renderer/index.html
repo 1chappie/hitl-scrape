@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Similar Elements Finder</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; script-src 'self';"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="container">
+      <div id="leftCol">
+        <div id="topbar">
+          <button id="backBtn" class="iconBtn" title="Back">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
+          <button id="refreshBtn" class="iconBtn" title="Refresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M21 12a9 9 0 1 1-3-6.7" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+          <input
+            id="urlInput"
+            type="text"
+            placeholder="https://example.com"
+            title="Enter a URL and press Enter"
+          />
+          <button id="goBtn" class="iconBtn" title="Go">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M5 12h14" />
+              <path d="M13 5l7 7-7 7" />
+            </svg>
+          </button>
+          <button id="zoomOutBtn" class="iconBtn" title="Zoom out">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button id="zoomInBtn" class="iconBtn" title="Zoom in">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M5 12h14" />
+              <path d="M12 5v14" />
+            </svg>
+          </button>
+          <button id="darkBtn" class="iconBtn" title="Toggle dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
+
+        <webview
+          id="webview"
+          src="about:blank"
+          disableblinkfeatures="Auxclick"
+          preload="../webview/webview.bundle.js"
+        ></webview>
+
+        <section id="resultsPanel">
+          <div id="resultsHeader">
+            <div id="badgeWrap">
+              <span class="label">Matches</span>
+              <span id="foundBadge" title="Click to clear">0</span>
+            </div>
+            <div class="headerActions">
+              <span
+                id="reorderWarnEmoji"
+                class="warnEmoji"
+                title="Custom field order active - any new selection or data changes will reset this order"
+                >⚠️</span
+              >
+              <button id="reorderBtn" title="Reorder Fields">
+                Reorder Fields
+              </button>
+              <div class="vdiv"></div>
+              <button id="exportJsonBtn">Export JSON</button>
+              <button id="copyJsonBtn">Copy JSON</button>
+              <button id="exportCsvBtn">Export CSV</button>
+              <button id="copyCsvBtn">Copy CSV</button>
+            </div>
+          </div>
+
+          <div class="tableWrap">
+            <table id="resultsTable">
+              <thead>
+                <tr id="theadRow"></tr>
+              </thead>
+              <tbody id="resultsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div id="toast" role="status" aria-live="polite"></div>
+      </div>
+
+      <aside id="sidebar">
+        <div id="sidebarScroll">
+          <fieldset id="selectionFs">
+            <legend class="legendRow">
+              <span>Selection</span>
+              <span
+                class="helpIcon"
+                data-tip="Right-click to CHOOSE the element you want (selection); left-click behaves like a normal website for navigation."
+                >?</span
+              >
+            </legend>
+
+            <div class="twoCols" style="padding: 8px">
+              <div class="sliderCard">
+                <div class="sliderHead">
+                  <div class="row" style="gap: 6px">
+                    <span class="label">Depth</span>
+                    <span
+                      class="helpIcon"
+                      data-tip="If the part you click is too small, raise Depth to include its parent boxes until the red outline covers the whole repeating block you care about. (Ancestor generalization)"
+                      >?</span
+                    >
+                  </div>
+                  <span class="value" id="depthVal">0</span>
+                </div>
+                <input
+                  id="depthRange"
+                  type="range"
+                  min="0"
+                  max="12"
+                  value="0"
+                />
+              </div>
+              <div class="sliderCard">
+                <div class="sliderHead">
+                  <div class="row" style="gap: 6px">
+                    <span class="label">Similarity</span>
+                    <span
+                      class="helpIcon"
+                      data-tip="Controls how strict the matching is. Move right to match only very similar items; move left to include looser look-alikes."
+                      >?</span
+                    >
+                  </div>
+                  <span class="value" id="thresholdVal">0.65</span>
+                </div>
+                <input
+                  id="thresholdRange"
+                  type="range"
+                  min="0.30"
+                  max="0.95"
+                  step="0.01"
+                  value="0.65"
+                />
+              </div>
+            </div>
+
+            <details id="advSelection" style="padding: 0 8px 8px">
+              <summary class="legendRow">Advanced</summary>
+              <div class="scopeGrid">
+                <div class="scopeCell">
+                  <span class="label">Scope limiter</span>
+                  <span
+                    class="helpIcon"
+                    data-tip="Constrain matching to a specific container (e.g. the products grid). Click Select Scope, then RIGHT-CLICK the container. Use Scope Depth to generalize to a parent wrapper if needed. Clear to return to whole page."
+                    >?</span
+                  >
+                  <span
+                    id="scopeWarnEmoji"
+                    class="warnEmoji"
+                    title="Scope limiter is active - matching limited to the yellow container"
+                    >⚠️</span
+                  >
+                </div>
+                <div class="scopeRightHead">
+                  <div class="row" style="gap: 6px">
+                    <span class="label">Scope depth</span>
+                    <span
+                      class="helpIcon"
+                      data-tip="How far up from the chosen scope we generalize the container. Increase if you picked too specific a child; decrease if too broad. (Ancestor generalization for scope)"
+                      >?</span
+                    >
+                  </div>
+                  <span class="value" id="scopeDepthVal">0</span>
+                </div>
+
+                <div class="scopeButtons">
+                  <button id="scopeSelectBtn">Select scope</button>
+                  <button id="scopeClearBtn" disabled>Clear</button>
+                </div>
+                <div class="row" style="align-items: center">
+                  <input
+                    id="scopeDepthRange"
+                    type="range"
+                    min="0"
+                    max="12"
+                    value="0"
+                    disabled
+                    class="grow"
+                  />
+                </div>
+              </div>
+            </details>
+          </fieldset>
+
+          <fieldset id="extractionFs">
+            <legend class="legendRow">
+              <span>Extraction</span>
+              <span
+                class="helpIcon"
+                data-tip="Pick how text is turned into columns and which extra fields you want. Your choices live-update the table and exports. (Schema controls)"
+                >?</span
+              >
+            </legend>
+            <div class="stack" style="padding: 8px">
+              <div class="row">
+                <label
+                  ><input type="radio" name="textMode" value="leaf" checked />
+                  Leaf lines</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Turns each chosen line of text inside the block into its own column - great for cards with title, price, meta etc. Use Leaf Filter below to pick which lines to keep. (Per-leaf text, separate columns)"
+                  >?</span
+                >
+                <label
+                  ><input type="radio" name="textMode" value="full" /> Full
+                  innerText</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Compresses all text inside the block into a single column - simplest form, best when you only need one combined string."
+                  >?</span
+                >
+              </div>
+
+              <div id="leafFilter">
+                <div id="leafFilterHeader">
+                  <div class="row" style="gap: 6px">
+                    <strong>Leaf Filter</strong>
+                    <span
+                      class="helpIcon"
+                      data-tip="After selecting a block, we list its text pieces (leaves) in order of appearance. Tick only the pieces you want to keep as columns (e.g., Title, Price)."
+                      >?</span
+                    >
+                  </div>
+                  <div class="row" style="gap: 6px">
+                    <button id="leafSelectAllBtn">All</button>
+                    <button id="leafClearAllBtn">None</button>
+                  </div>
+                </div>
+                <div id="leafList"></div>
+              </div>
+
+              <div class="row">
+                <label
+                  ><input
+                    class="attrChk"
+                    type="checkbox"
+                    value="href"
+                    checked
+                  />
+                  href</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Adds a column with the first link found inside the block - usually the detail page link. (DESCENDANT a[href] or own href)"
+                  >?</span
+                >
+                <label
+                  ><input class="attrChk" type="checkbox" value="src" />
+                  src</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Adds a column with an image or media URL found inside the block - the first [src]. (DESCENDANT [src] or own src)"
+                  >?</span
+                >
+                <label
+                  ><input class="attrChk" type="checkbox" value="alt" />
+                  alt</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Adds a column with the alt text of an image - helpful when images carry labels. (img[alt])"
+                  >?</span
+                >
+              </div>
+
+              <details id="extractionAdv">
+                <summary class="legendRow">Advanced</summary>
+                <div class="row" style="padding: 8px 0">
+                  <label
+                    ><input
+                      class="attrChk"
+                      type="checkbox"
+                      value="aria-label"
+                    />
+                    aria-label</label
+                  >
+                  <span
+                    class="helpIcon"
+                    data-tip="Adds a column from an accessibility label if present - sometimes the cleanest label lives here. ([aria-label])"
+                    >?</span
+                  >
+                  <label
+                    ><input class="attrChk" type="checkbox" value="data-*" />
+                    data-*</label
+                  >
+                  <span
+                    class="helpIcon"
+                    data-tip="Collects all data-* attributes from the block as one JSON string. (dataset serialization)"
+                    >?</span
+                  >
+                </div>
+              </details>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="legendRow">
+              <span>Pagination</span>
+              <span
+                class="helpIcon"
+                data-tip="How results accumulate between interactions or page changes. Choose what fits the website behavior."
+                >?</span
+              >
+            </legend>
+            <div class="stack" style="padding: 8px">
+              <div class="row">
+                <label
+                  ><input
+                    type="radio"
+                    name="paginationMode"
+                    value="none"
+                    checked
+                  />
+                  None</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="Each new selection REPLACES the table. Best for designing your selector: tune Depth and Similarity, inspect matches, iterate quickly. (No accumulation)"
+                  >?</span
+                >
+
+                <label
+                  ><input type="radio" name="paginationMode" value="scroll" />
+                  Scroll</label
+                >
+                <span
+                  class="helpIcon"
+                  data-tip="As the page loads more items when you scroll, new matches are found and APPENDED automatically. Works with infinite lists/lazy loads. Duplicates are filtered. (MutationObserver + scroll-triggered recompute)"
+                  >?</span
+                >
+
+                <label style="display: flex; align-items: center; gap: 6px">
+                  <input type="radio" name="paginationMode" value="numbered" />
+                  Numbered
+                  <span
+                    id="numberedWarnEmoji"
+                    class="warnEmoji"
+                    title="Numbered locks Selection & Extraction. Switch away to edit. Leaving Numbered clears the table."
+                    >⚠️</span
+                  >
+                </label>
+                <span
+                  class="helpIcon"
+                  data-tip="Keeps the table across selections: every right-click selection APPENDS its matches. To keep data consistent, the Selection and Extraction sections become locked. Switch away to edit (WARNING: Clears the table)."
+                  >?</span
+                >
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend class="legendRow">
+              <span>Sanitization</span>
+            </legend>
+            <div class="stack" style="padding: 8px">
+              <div class="row">
+                <label
+                  ><input id="dedupeToggle" type="checkbox" checked />
+                  De-duplicate rows</label
+                >
+              </div>
+              <div class="row">
+                <label
+                  ><input id="trimToggle" type="checkbox" checked /> Trim
+                  whitespace</label
+                >
+              </div>
+              <div class="row">
+                <label
+                  ><input id="normalizeSpaceToggle" type="checkbox" checked />
+                  Normalize spaces</label
+                >
+              </div>
+            </div>
+          </fieldset>
+          <div
+            id="selectorCard"
+            title="Synthesized selector for the current selection."
+          >
+            <span class="label">Selector:</span>
+            <span id="selectorValue" class="mono"></span>
+          </div>
+        </div>
+
+        <fieldset id="previewPanel">
+          <legend>Entry inspector</legend>
+          <div id="preview">
+            <div class="placeholder">Select a table entry to preview.</div>
+          </div>
+        </fieldset>
+      </aside>
+    </div>
+
+    <div id="reorderBackdrop">
+      <div
+        id="reorderModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reorderHeader"
+      >
+        <div id="reorderHeader">Reorder Fields</div>
+        <div id="reorderListWrap">
+          <div id="dropIndicator"></div>
+          <div id="reorderList"></div>
+        </div>
+        <div id="reorderFooter">
+          <button id="reorderCancelBtn">Cancel</button>
+          <button id="reorderConfirmBtn" class="okBtn">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+    <script src="./ui/webview.js"></script>
+    <script src="./ui/toast.js"></script>
+    <script src="./ui/tooltips.js"></script>
+    <script src="./ui/topbar/theme.js"></script>
+    <script src="./ui/topbar/zoom.js"></script>
+    <script src="./ui/topbar/webview-nav.js"></script>
+    <script src="./ui/sidebar/selection.js"></script>
+    <script src="./ui/sidebar/extraction.js"></script>
+    <script src="./ui/sidebar/pagination.js"></script>
+    <script src="./ui/sidebar/sanitization.js"></script>
+    <script src="./ui/sidebar/selector-debug.js"></script>
+    <script src="./ui/utils.js"></script>
+    <script src="./ui/dataview/inspector.js"></script>
+    <script src="./ui/dataview/table.js"></script>
+    <script src="./ui/dataview/exports.js"></script>
+    <script src="./ui/dataview/reorder.js"></script>
+    <script src="./ipc.js" defer></script>
+  </body>
+</html>
